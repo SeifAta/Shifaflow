@@ -1,0 +1,33 @@
+{
+  "users": [
+    {
+      "id": "usr_dr_karim",
+      "name": "Dr. Karim Mansour, MD",
+      "nameAr": "د. كريم منصور - استشاري الباطنة",
+      "role": "physician",
+      "specialty": "General Internal Medicine",
+      "specialtyAr": "الطب الباطني العام",
+      "licenseNo": "EG-MED-44812"
+    },
+    {
+      "id": "usr_nurse_mona",
+      "name": "Mona El-Gamal, RN",
+      "nameAr": "منى الجمل - تمريض الفرز",
+      "role": "nurse",
+      "specialty": "Outpatient Triage & Follow-up",
+      "specialtyAr": "تمريض العيادات الخارجية والمتابعة",
+      "licenseNo": "EG-RN-19304"
+    }
+  ],
+  "patients": [],
+  "allergies": [],
+  "medications": [],
+  "encounters": [],
+  "clinicalNotes": [],
+  "examinationFindings": [],
+  "investigations": [],
+  "followUps": [],
+  "notifications": [],
+  "dischargeDocuments": [],
+  "consentRecords": []
+}

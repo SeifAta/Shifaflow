@@ -1,0 +1,6 @@
+{
+  "name": "ShifaFlow AI",
+  "description": "Bilingual AI-assisted general internal medicine outpatient clinic platform connecting patient intake, deterministic triage, ambient consultation scribing, report extraction, allergy-checked treatment planning, discharge cards, and 48-hour follow-up.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
