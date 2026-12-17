@@ -183,8 +183,8 @@ export function OverviewSection({
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               {lang === 'ar'
-                ? 'السيناريو التجريبي المتكامل: خالد خميس (٥٢ عاماً)'
-                : 'End-to-End Synthetic Demo: Khaled Khamis (52M)'}
+                ? 'حالة عيادة متكاملة: خالد خميس (٥٢ عاماً)'
+                : 'End-to-End Clinical Case: Khaled Khamis (52M)'}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               {lang === 'ar'
@@ -197,22 +197,22 @@ export function OverviewSection({
             <li>
               {lang === 'ar'
                 ? 'تسجيل الأعراض والفرز المبدئي ورفع تحليل السكر عبر بوابة المريض.'
-                : 'Patient Portal: Bilingual intake, deterministic red-flag screen & lab upload.'}
+                : 'Patient Portal: Bilingual intake, red-flag safety screen & lab upload.'}
             </li>
             <li>
               {lang === 'ar'
                 ? 'مراجعة ملخص ما قبل الزيارة ثم التوثيق الصوتي باللهجة المصرية.'
-                : 'Tabs 1–2: Pre-visit snapshot & Egyptian Arabic Ambient AI Scribe (Amber flags).'}
+                : 'Pre-Visit & Voice Scribe: Patient snapshot & Egyptian Arabic consultation scribe.'}
             </li>
             <li>
               {lang === 'ar'
                 ? 'الفحص الإكلينيكي ومقارنة HbA1c (٧.٤٪ ← ٨.٦٪) وفحص تعارض البنسلين.'
-                : 'Tabs 3–5: Physician exam, lab analyzer comparison, Penicillin check & Co-Pilot.'}
+                : 'Exam, Labs & Plan: Physician exam, lab comparison, Penicillin check & clinical co-pilot.'}
             </li>
             <li>
               {lang === 'ar'
                 ? 'الاعتماد الطبي وإصدار بطاقة الخروج ومعاينة واتساب ومتابعة ٤٨ ساعة.'
-                : 'Tab 6 & Follow-up: Sign-off, bilingual discharge card, smartphone preview & 48h escalation.'}
+                : 'Review & Follow-up: Physician sign-off, bilingual discharge card, mobile view & 48h check-in.'}
             </li>
           </ol>
 
@@ -329,6 +329,7 @@ export function PatientsSection({
               <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 text-start">
                 <th className="py-2.5 pe-3 font-medium">MRN</th>
                 <th className="py-2.5 px-3 font-medium">{lang === 'ar' ? 'الاسم' : 'Patient'}</th>
+                <th className="py-2.5 px-3 font-medium">{lang === 'ar' ? 'البريد الإلكتروني' : 'Email'}</th>
                 <th className="py-2.5 px-3 font-medium">{lang === 'ar' ? 'العمر' : 'Age'}</th>
                 <th className="py-2.5 px-3 font-medium">{lang === 'ar' ? 'التاريخ المرضي' : 'History'}</th>
                 <th className="py-2.5 ps-3 font-medium">{lang === 'ar' ? 'إجراء' : 'Action'}</th>
@@ -344,6 +345,9 @@ export function PatientsSection({
                     </td>
                     <td className="py-3 px-3 font-semibold text-slate-900 dark:text-slate-100">
                       {lang === 'ar' ? p.fullNameAr : p.fullName}
+                    </td>
+                    <td className="py-3 px-3 font-mono text-slate-600 dark:text-slate-400">
+                      {p.email || '—'}
                     </td>
                     <td className="py-3 px-3 font-mono tabular-nums">{p.age}</td>
                     <td className="py-3 px-3 text-slate-600 dark:text-slate-400">
@@ -610,6 +614,8 @@ export function SettingsSection({
   geminiConfigured,
   assemblyAiConfigured,
   storageMode,
+  googleFormPrefilledUrl = '',
+  onSettingsUpdated,
   onResetDemo,
   onClearDemo,
 }: {
@@ -617,6 +623,8 @@ export function SettingsSection({
   geminiConfigured: boolean;
   assemblyAiConfigured: boolean;
   storageMode: string;
+  googleFormPrefilledUrl?: string;
+  onSettingsUpdated?: () => Promise<void>;
   onResetDemo: () => Promise<void>;
   onClearDemo: () => Promise<void>;
 }) {
@@ -624,6 +632,38 @@ export function SettingsSection({
     Array<{ id: string; title: string; source: string; year: string }>
   >([]);
   const [resetting, setResetting] = useState(false);
+  const [formUrlInput, setFormUrlInput] = useState(googleFormPrefilledUrl);
+  const [savingFormUrl, setSavingFormUrl] = useState(false);
+  const [formUrlMessage, setFormUrlMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFormUrlInput(googleFormPrefilledUrl);
+  }, [googleFormPrefilledUrl]);
+
+  const handleSaveFormUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingFormUrl(true);
+    setFormUrlMessage(null);
+    try {
+      const res = await fetch('/api/clinic/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ googleFormPrefilledUrl: formUrlInput.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not save link');
+      setFormUrlMessage(
+        lang === 'ar'
+          ? 'تم حفظ رابط نموذج جوجل بنجاح — سيتم الإرسال تلقائياً عند اعتماد بطاقة الخروج.'
+          : 'Google Form pre-filled link saved. Discharge summaries will auto-submit on sign & dispatch.'
+      );
+      await onSettingsUpdated?.();
+    } catch (err) {
+      setFormUrlMessage(err instanceof Error ? err.message : 'Save failed');
+    } finally {
+      setSavingFormUrl(false);
+    }
+  };
 
   useEffect(() => {
     fetch('/api/guidelines')
@@ -645,7 +685,9 @@ export function SettingsSection({
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
-            <div className="text-slate-500">AssemblyAI Audio API Status</div>
+            <div className="text-slate-500">
+              {lang === 'ar' ? 'التفريغ الصوتي الثنائي اللغة' : 'Bilingual Voice Intake'}
+            </div>
             <div className="font-semibold flex items-center gap-1.5 text-slate-900 dark:text-slate-100">
               <CheckCircle2
                 className={`w-4 h-4 ${
@@ -654,13 +696,19 @@ export function SettingsSection({
               />
               <span>
                 {assemblyAiConfigured
-                  ? 'Connected via server-side ASSEMBLYAI_API_KEY'
-                  : 'ASSEMBLYAI_API_KEY not set in Secrets — Demo audio preview available'}
+                  ? lang === 'ar'
+                    ? 'مفعل (العربية والإنجليزية)'
+                    : 'Active (Arabic & English)'
+                  : lang === 'ar'
+                  ? 'وضع المعاينة متاح'
+                  : 'Preview mode available'}
               </span>
             </div>
           </div>
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
-            <div className="text-slate-500">Gemini Server API Status</div>
+            <div className="text-slate-500">
+              {lang === 'ar' ? 'المساعد السريري الذكي' : 'Clinical Documentation Assistant'}
+            </div>
             <div className="font-semibold flex items-center gap-1.5 text-slate-900 dark:text-slate-100">
               <CheckCircle2
                 className={`w-4 h-4 ${
@@ -669,15 +717,27 @@ export function SettingsSection({
               />
               <span>
                 {geminiConfigured
-                  ? 'Connected via server-side GEMINI_API_KEY'
-                  : 'GEMINI_API_KEY not set — Explicit Demo Preview mode active'}
+                  ? lang === 'ar'
+                    ? 'مفعل'
+                    : 'Active'
+                  : lang === 'ar'
+                  ? 'وضع المعاينة متاح'
+                  : 'Preview mode available'}
               </span>
             </div>
           </div>
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
-            <div className="text-slate-500">Data Persistence Layer</div>
-            <div className="font-mono font-semibold text-slate-900 dark:text-slate-100">
-              {storageMode} (supabase/schema.sql ready)
+            <div className="text-slate-500">
+              {lang === 'ar' ? 'حفظ سجلات العيادة' : 'Clinic Records Storage'}
+            </div>
+            <div className="font-semibold text-slate-900 dark:text-slate-100">
+              {storageMode === 'supabase+local_mirror'
+                ? lang === 'ar'
+                  ? 'سحابي متزامن'
+                  : 'Cloud Synced'
+                : lang === 'ar'
+                ? 'تخزين العيادة المحلي'
+                : 'Local Clinic Storage'}
             </div>
           </div>
         </div>
@@ -717,6 +777,44 @@ export function SettingsSection({
           </button>
         </div>
       </div>
+
+      {/* Automated Discharge Email Dispatch (Google Form) */}
+      <form
+        onSubmit={handleSaveFormUrl}
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3"
+      >
+        <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          {lang === 'ar'
+            ? 'إرسال بطاقة الخروج تلقائياً عبر نموذج جوجل (Google Form)'
+            : 'Auto-Send Discharge Summary via Pre-Filled Google Form'}
+        </h4>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          {lang === 'ar'
+            ? 'أدخل رابط التعبئة المسبقة لنموذج جوجل ليتم إرسال جميع أقسام بطاقة الخروج وبريد المريض (p_email) تلقائياً بمجرد اعتماد الطبيب.'
+            : 'Paste the pre-filled Google Form link. All structured discharge sections and p_email are automatically mapped and submitted when the doctor signs & dispatches.'}
+        </p>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="url"
+            value={formUrlInput}
+            onChange={(e) => setFormUrlInput(e.target.value)}
+            placeholder="https://docs.google.com/forms/d/e/.../viewform?usp=pp_url&entry.2040458171=...&entry.1100514088=..."
+            className="flex-1 px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100"
+          />
+          <button
+            type="submit"
+            disabled={savingFormUrl}
+            className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 dark:bg-blue-600 text-white hover:opacity-95 disabled:opacity-50"
+          >
+            {savingFormUrl ? '...' : lang === 'ar' ? 'حفظ الرابط' : 'Save Form Link'}
+          </button>
+        </div>
+        {formUrlMessage && (
+          <p className="text-xs text-teal-700 dark:text-teal-300 font-medium">
+            {formUrlMessage}
+          </p>
+        )}
+      </form>
 
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
         <div className="flex items-center gap-2">

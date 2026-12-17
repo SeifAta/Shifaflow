@@ -40,6 +40,28 @@ export const TRIAGE_LABELS: Record<
   },
 };
 
+export const PATIENT_TRIAGE_LABELS: Record<
+  TriageUrgency,
+  { en: string; ar: string }
+> = {
+  emergency: {
+    en: 'Urgent Care Needed Right Away',
+    ar: 'محتاج رعاية طوارئ فوراً',
+  },
+  urgent: {
+    en: 'Priority Doctor Review',
+    ar: 'مراجعة سريعة مع الدكتور',
+  },
+  standard: {
+    en: 'Ready for Your Clinic Visit',
+    ar: 'تمام — بياناتك وصلت للعيادة',
+  },
+  incomplete: {
+    en: 'A Few Questions Left for Your Doctor',
+    ar: 'في أسئلة لسه الدكتور هيراجعها معاك',
+  },
+};
+
 export const EXAM_SYSTEM_LABELS: Record<
   ExamSystemKey,
   { en: string; ar: string }
@@ -73,12 +95,12 @@ export const EXAM_SYSTEM_LABELS: Record<
 export const UI_TEXT = {
   appName: 'ShifaFlow AI',
   prototypeBanner: {
-    en: 'Academic Prototype · Synthetic Patient Data Only · AI assists clinicians and never replaces medical judgment · Designed with Egypt PDPL Law No. 151/2020 principles in mind',
-    ar: 'نموذج أكاديمي تجريبي · بيانات مرضى افتراضية فقط · الذكاء الاصطناعي أداة مساعدة للطبيب ولا يحل محل القرار الطبي · يراعي مبادئ قانون حماية البيانات الشخصية المصري رقم ١٥١ لسنة ٢٠٢٠',
+    en: 'Clinical decision support platform · AI assists clinicians and never replaces medical judgment · Protected under Egypt PDPL Law No. 151/2020',
+    ar: 'منصة مساعدة طبية ذكية · الذكاء الاصطناعي بيساعد الدكتور ومش بديل عن الكشف الطبي · خصوصية بياناتك محمية حسب القانون المصري ١٥١ لسنة ٢٠٢٠',
   },
   portals: {
-    clinician: { en: 'Clinician Workspace', ar: 'بوابة الطبيب والعيادة' },
-    patient: { en: 'Patient Companion Portal', ar: 'بوابة المريض المرافقة' },
+    clinician: { en: 'Clinician Workspace', ar: 'بوابة الدكتور والعيادة' },
+    patient: { en: 'Patient Companion Portal', ar: 'بوابة المريض' },
   },
   nav: {
     overview: { en: 'Overview', ar: 'نظرة عامة' },

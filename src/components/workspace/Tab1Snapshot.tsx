@@ -26,6 +26,7 @@ interface Tab1SnapshotProps {
   onSelectPatient: (patientId: string) => void;
   onSelectEncounter: (encounterId: string) => void;
   onCreateEncounter: (patientId: string) => Promise<void>;
+  onPatientUpdated?: () => Promise<void>;
 }
 
 export function Tab1Snapshot({
@@ -37,9 +38,13 @@ export function Tab1Snapshot({
   onSelectPatient,
   onSelectEncounter,
   onCreateEncounter,
+  onPatientUpdated,
 }: Tab1SnapshotProps) {
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [emailInput, setEmailInput] = useState(selectedPatient.email || '');
+  const [savingEmail, setSavingEmail] = useState(false);
 
   const filteredPatients = dbState.patients.filter((p) => {
     const q = query.trim().toLowerCase();
@@ -48,9 +53,27 @@ export function Tab1Snapshot({
       p.fullName.toLowerCase().includes(q) ||
       p.fullNameAr.includes(q) ||
       p.mrn.toLowerCase().includes(q) ||
-      p.phone.includes(q)
+      p.phone.includes(q) ||
+      (p.email || '').toLowerCase().includes(q)
     );
   });
+
+  const handleSaveEmail = async () => {
+    setSavingEmail(true);
+    try {
+      const res = await fetch(`/api/patients/${selectedPatient.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailInput.trim() }),
+      });
+      if (res.ok) {
+        setEditingEmail(false);
+        await onPatientUpdated?.();
+      }
+    } finally {
+      setSavingEmail(false);
+    }
+  };
 
   const patientAllergies = dbState.allergies.filter(
     (a) => a.patientId === selectedPatient.id
@@ -184,6 +207,54 @@ export function Tab1Snapshot({
               <span className="text-slate-800 dark:text-slate-200 capitalize">
                 {selectedPatient.contactPreference}
               </span>
+            </div>
+            <div className="col-span-2 pt-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400">
+                  {lang === 'ar' ? 'البريد الإلكتروني' : 'Email'}
+                </span>
+                {!editingEmail && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmailInput(selectedPatient.email || '');
+                      setEditingEmail(true);
+                    }}
+                    className="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    {selectedPatient.email
+                      ? lang === 'ar'
+                        ? 'تعديل'
+                        : 'Edit'
+                      : lang === 'ar'
+                      ? '+ إضافة إيميل'
+                      : '+ Add Email'}
+                  </button>
+                )}
+              </div>
+              {editingEmail ? (
+                <div className="flex items-center gap-1.5 mt-1">
+                  <input
+                    type="email"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    placeholder="patient@example.com"
+                    className="flex-1 px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-md"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingEmail}
+                    onClick={handleSaveEmail}
+                    className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md bg-blue-600 text-white"
+                  >
+                    {savingEmail ? '...' : lang === 'ar' ? 'حفظ' : 'Save'}
+                  </button>
+                </div>
+              ) : (
+                <span className="font-mono text-slate-800 dark:text-slate-200 break-all">
+                  {selectedPatient.email || (lang === 'ar' ? 'غير مسجل' : 'Not recorded')}
+                </span>
+              )}
             </div>
           </div>
         </div>

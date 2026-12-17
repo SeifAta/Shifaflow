@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CalendarPlus,
@@ -35,6 +35,7 @@ interface Tab6ReviewDispatchProps {
   investigations: Investigation[];
   medications: MedicationOrder[];
   dischargeDoc?: DischargeDocument;
+  googleFormPrefilledUrl?: string;
   lang: Language;
   onFinalized: () => Promise<void>;
   onOpenPatientPortalDischarge: () => void;
@@ -48,6 +49,7 @@ export function Tab6ReviewDispatch({
   investigations,
   medications,
   dischargeDoc,
+  googleFormPrefilledUrl = '',
   lang,
   onFinalized,
   onOpenPatientPortalDischarge,
@@ -59,9 +61,24 @@ export function Tab6ReviewDispatch({
   const [followUpDays, setFollowUpDays] = useState(14);
   const [summaryEn, setSummaryEn] = useState(dischargeDoc?.summaryEn || '');
   const [summaryAr, setSummaryAr] = useState(dischargeDoc?.summaryAr || '');
+  const [patientEmail, setPatientEmail] = useState(patient.email || '');
+  const [googleFormUrl, setGoogleFormUrl] = useState(googleFormPrefilledUrl);
   const [signing, setSigning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<'whatsapp' | 'email'>('whatsapp');
+
+  useEffect(() => {
+    setPatientEmail(patient.email || '');
+  }, [patient.id, patient.email]);
+
+  useEffect(() => {
+    setGoogleFormUrl(googleFormPrefilledUrl);
+  }, [googleFormPrefilledUrl]);
+
+  useEffect(() => {
+    setSummaryEn(dischargeDoc?.summaryEn || '');
+    setSummaryAr(dischargeDoc?.summaryAr || '');
+  }, [dischargeDoc?.id, encounter.id]);
 
   const unresolvedFlags =
     note?.uncertainFlags.filter((f) => !f.resolved).length ?? 0;
@@ -82,6 +99,8 @@ export function Tab6ReviewDispatch({
           followUpDays,
           anatomyIllustration,
           dispatchChannels: ['portal', 'whatsapp_preview', 'email'],
+          patientEmail: patientEmail.trim(),
+          googleFormPrefilledUrl: googleFormUrl.trim(),
         }),
       });
       const data = await res.json();
@@ -173,7 +192,7 @@ export function Tab6ReviewDispatch({
             <span>
               {lang === 'ar'
                 ? 'لا يمكن اعتماد الزيارة لوجود دواء متعارض مع الحساسية المسجلة. يرجى إزالته من الخطة العلاجية أولاً.'
-                : 'Finalization blocked: remove the conflicting medication in Tab 5 before signing.'}
+                : 'Finalization blocked: remove the conflicting medication in Treatment & Co-Pilot before signing.'}
             </span>
           </div>
         )}
@@ -261,6 +280,42 @@ export function Tab6ReviewDispatch({
             />
           </div>
 
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+              {lang === 'ar'
+                ? 'إرسال بطاقة الخروج تلقائياً لبريد المريض (عبر Google Form)'
+                : 'Auto-Send Discharge Summary to Patient Email (Google Form)'}
+            </div>
+            <div className="grid grid-cols-1 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  {lang === 'ar' ? 'البريد الإلكتروني للمريض' : 'Patient Email Address'}
+                </label>
+                <input
+                  type="email"
+                  value={patientEmail}
+                  onChange={(e) => setPatientEmail(e.target.value)}
+                  placeholder="patient@example.com"
+                  className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  {lang === 'ar'
+                    ? 'رابط التعبئة المسبقة لنموذج جوجل (يرسل جميع أقسام الخروج + p_email تلقائياً)'
+                    : 'Pre-filled Google Form Link (auto-maps all 11 discharge sections + p_email)'}
+                </label>
+                <input
+                  type="url"
+                  value={googleFormUrl}
+                  onChange={(e) => setGoogleFormUrl(e.target.value)}
+                  placeholder="https://docs.google.com/forms/d/e/.../viewform?usp=pp_url&entry.2040458171=...&entry.1100514088=..."
+                  className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
+                />
+              </div>
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-2 pt-2">
             <button
               type="button"
@@ -272,18 +327,51 @@ export function Tab6ReviewDispatch({
               <span>
                 {signing
                   ? lang === 'ar'
-                    ? 'جاري الاعتماد...'
-                    : 'Signing & Finalizing...'
+                    ? 'جاري الاعتماد والإرسال...'
+                    : 'Signing, Finalizing & Auto-Sending...'
                   : encounter.status === 'finalized'
                   ? lang === 'ar'
-                    ? 'تحديث وإعادة اعتماد بطاقة الخروج'
-                    : 'Update & Re-Approve Final Record'
+                    ? 'تحديث وإعادة اعتماد وإرسال بطاقة الخروج'
+                    : 'Update, Re-Approve & Auto-Send Card'
                   : lang === 'ar'
                   ? 'توقيع الطبيب واعتماد الزيارة وإرسال البطاقة'
                   : 'Physician Sign, Finalize & Dispatch Card'}
               </span>
             </button>
           </div>
+
+          {dischargeDoc?.googleFormDispatch && (
+            <div
+              className={`p-3 rounded-lg border text-xs space-y-1.5 ${
+                dischargeDoc.googleFormDispatch.status === 'sent'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                  : dischargeDoc.googleFormDispatch.status === 'failed'
+                  ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+                  : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <div className="font-semibold">
+                {dischargeDoc.googleFormDispatch.status === 'sent'
+                  ? lang === 'ar'
+                    ? `تم الإرسال التلقائي إلى نموذج جوجل لبريد المريض: ${dischargeDoc.googleFormDispatch.recipientEmail || ''}`
+                    : dischargeDoc.googleFormDispatch.message
+                  : dischargeDoc.googleFormDispatch.message}
+              </div>
+              {dischargeDoc.googleFormDispatch.status === 'failed' &&
+                dischargeDoc.googleFormDispatch.prefilledSubmitUrl && (
+                  <a
+                    href={dischargeDoc.googleFormDispatch.prefilledSubmitUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-block underline font-semibold"
+                  >
+                    {lang === 'ar'
+                      ? 'فتح نموذج جوجل مُعبأ مسبقاً'
+                      : 'Open Pre-filled Google Form'}
+                  </a>
+                )}
+            </div>
+          )}
 
           {dischargeDoc && (
             <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -419,18 +507,43 @@ export function Tab6ReviewDispatch({
               <div className="border-b border-slate-200 dark:border-slate-800 pb-2 space-y-1">
                 <div>
                   <span className="text-slate-500">To:</span>{' '}
-                  <span className="font-mono">{patient.email}</span>
+                  <span className="font-mono">
+                    {patientEmail || patient.email || (lang === 'ar' ? 'غير مسجل' : 'Not set')}
+                  </span>
                 </div>
                 <div>
                   <span className="text-slate-500">Subject:</span>{' '}
                   <span className="font-semibold">
-                    ShifaFlow Clinic Visit Summary & Discharge Card ({dischargeDoc.visitDate})
+                    ShifaFlow Clinic Visit Summary & Discharge Note ({dischargeDoc.visitDate})
                   </span>
                 </div>
               </div>
-              <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                {dischargeDoc.summaryEn}
-              </p>
+              {dischargeDoc.structuredSections ? (
+                <div className="max-h-72 overflow-y-auto space-y-2.5 pe-1 text-[11px] leading-relaxed text-slate-700 dark:text-slate-300">
+                  {[
+                    { title: '1. Patient and Visit Information', body: dischargeDoc.structuredSections.patientAndVisitInfo },
+                    { title: '2. Diagnosis and Clinical Summary', body: dischargeDoc.structuredSections.diagnosisAndClinicalSummary },
+                    { title: '3. Medications and Prescription', body: dischargeDoc.structuredSections.medicationsAndPrescription },
+                    { title: '4. Home Care Instructions', body: dischargeDoc.structuredSections.homeCareInstructions },
+                    { title: '5. Warning Signs and When to Seek Medical Help', body: dischargeDoc.structuredSections.warningSignsFormatted },
+                    { title: '6. Follow-up Plan', body: dischargeDoc.structuredSections.followUpPlan },
+                    { title: '7. Investigations and Pending Results', body: dischargeDoc.structuredSections.investigationsAndPendingResults },
+                    { title: '8. Patient-Specific Instructions', body: dischargeDoc.structuredSections.patientSpecificInstructions },
+                    { title: '9. Patient Education', body: dischargeDoc.structuredSections.patientEducation },
+                    { title: '10. Physician and Clinic Contact Information', body: dischargeDoc.structuredSections.physicianAndClinicContact },
+                    { title: '11. Allergies and Medication Safety', body: dischargeDoc.structuredSections.allergiesAndMedicationSafety },
+                  ].map((item, idx) => (
+                    <div key={idx} className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+                      <div className="font-bold text-slate-900 dark:text-slate-100 mb-0.5">{item.title}</div>
+                      <div className="whitespace-pre-line">{item.body}</div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                  {dischargeDoc.summaryEn}
+                </p>
+              )}
               <div className="text-[11px] text-slate-500">
                 Attached: DischargeCard.pdf · FollowUp_{dischargeDoc.followUpDate}.ics
               </div>

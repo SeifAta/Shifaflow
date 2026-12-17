@@ -20,7 +20,15 @@ import {
   runReportAnalyzer,
   runClinicalCoPilot,
   runDischargeSummaryDraft,
+  runComplaintRecommendations,
 } from './server/gemini.ts';
+import {
+  isAllowedGoogleFormUrl,
+  submitDischargeToGoogleForm,
+} from './server/googleForm.ts';
+import { buildStructuredDischargeSections } from './server/dischargeBuilder.ts';
+import type { AiDischargeStructuredDraft } from './server/gemini.ts';
+import { getComplaintRecommendations } from './src/utils/symptomRecommendations.ts';
 import type {
   AnatomyIllustrationKey,
   ClinicalNote,
@@ -45,6 +53,24 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '15mb' }));
+
+function sanitizePublicError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : '';
+  if (!raw) return fallback;
+  const lower = raw.toLowerCase();
+  if (
+    lower.includes('assemblyai') ||
+    lower.includes('gemini') ||
+    lower.includes('api_key') ||
+    lower.includes('secrets') ||
+    lower.includes('upload_url') ||
+    lower.includes('supabase')
+  ) {
+    console.error('[Sanitized internal error]:', raw);
+    return fallback;
+  }
+  return raw;
+}
 
 // --- System & Capabilities ---
 app.get('/api/health', (_req, res) => {
@@ -84,8 +110,7 @@ app.post('/api/audio/transcribe', async (req, res) => {
 
     if (!isAssemblyAiConfigured()) {
       return res.status(503).json({
-        error:
-          'ASSEMBLYAI_API_KEY is not configured in Secrets. Add ASSEMBLYAI_API_KEY to transcribe audio recordings.',
+        error: 'Voice transcription service is currently unavailable.',
         assemblyAiMissing: true,
       });
     }
@@ -102,9 +127,9 @@ app.post('/api/audio/transcribe', async (req, res) => {
       modelUsed: result.modelUsed,
     });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'AssemblyAI transcription failed';
-    return res.status(500).json({ error: message });
+    return res
+      .status(500)
+      .json({ error: sanitizePublicError(err, 'Unable to transcribe audio right now.') });
   }
 });
 
@@ -125,6 +150,22 @@ app.post('/api/clinic/reset-demo', (_req, res) => {
 app.post('/api/clinic/clear-demo', (_req, res) => {
   const next = db.clearDemo();
   res.json(next);
+});
+
+app.put('/api/clinic/settings', (req, res) => {
+  const rawUrl = String(req.body?.googleFormPrefilledUrl || '').trim();
+  if (rawUrl && !isAllowedGoogleFormUrl(rawUrl)) {
+    return res.status(400).json({
+      error:
+        'Please enter a valid HTTPS Google Forms pre-filled URL (docs.google.com/forms/... or forms.gle/...).',
+    });
+  }
+  const next = db.update((draft) => {
+    draft.clinicSettings = {
+      googleFormPrefilledUrl: rawUrl,
+    };
+  });
+  return res.json({ clinicSettings: next.clinicSettings });
 });
 
 // --- Patient Snapshot (Structured, Date-Stamped) ---
@@ -204,6 +245,36 @@ app.post('/api/patients', (req, res) => {
   });
 
   return res.status(201).json(newPatient);
+});
+
+app.patch('/api/patients/:patientId', (req, res) => {
+  const { email, phone, contactPreference } = req.body ?? {};
+  const state = db.getState();
+  const exists = state.patients.find((p) => p.id === req.params.patientId);
+  if (!exists) {
+    return res.status(404).json({ error: 'Patient not found' });
+  }
+
+  let updatedPatient: Patient | undefined;
+  db.update((draft) => {
+    const p = draft.patients.find((pt) => pt.id === req.params.patientId);
+    if (!p) return;
+    if (typeof email === 'string') {
+      p.email = email.trim();
+    }
+    if (typeof phone === 'string' && phone.trim()) {
+      p.phone = phone.trim();
+    }
+    if (
+      typeof contactPreference === 'string' &&
+      ['whatsapp', 'sms', 'email', 'portal'].includes(contactPreference)
+    ) {
+      p.contactPreference = contactPreference as Patient['contactPreference'];
+    }
+    updatedPatient = p;
+  });
+
+  return res.json(updatedPatient);
 });
 
 // --- Isolated Patient Portal Lookup (Never exposes clinician notes, other patients, or staff alerts) ---
@@ -337,20 +408,23 @@ function deterministicBilingualPatientExtract(rawText: string) {
     medicationsText: meds.join(', '),
     allergiesText: allergies.join(', '),
     pastMedicalHistoryText: history.join(', '),
-    soapSummaryEn: `S: ${symptoms.length > 0 ? symptoms.join('; ') : rawText}. PMH: ${history.join(', ') || 'None mentioned'}. Meds: ${meds.join(', ') || 'None mentioned'}. Allergies: ${allergies.join(', ') || 'None mentioned'}.\nO/A/P: Preliminary patient-reported intake summary awaiting clinician assessment and verification.`,
-    soapSummaryAr: `الشكوى والأعراض (بلاغ المريض): ${symptoms.length > 0 ? symptoms.join('، ') : rawText}. التاريخ المرضي: ${history.join('، ') || 'غير مذكور'}. الأدوية: ${meds.join('، ') || 'غير مذكورة'}. الحساسية: ${allergies.join('، ') || 'غير مذكورة'}. (ملخص مبدئي بانتظار فحص وتقييم الطبيب).`,
+    soapSummaryEn: `What you shared: ${symptoms.length > 0 ? symptoms.join('; ') : rawText}.\nHealth history: ${history.join(', ') || 'None mentioned'} · Medicines: ${meds.join(', ') || 'None mentioned'} · Allergies: ${allergies.join(', ') || 'None mentioned'}.\n(Ready for your doctor to review during your visit.)`,
+    soapSummaryAr: `اللي قلته: ${symptoms.length > 0 ? symptoms.join('، ') : rawText}.\nأمراض مزمنة: ${history.join('، ') || 'مفيش حاجة مذكورة'} · الأدوية: ${meds.join('، ') || 'مفيش أدوية مذكورة'} · الحساسية: ${allergies.join('، ') || 'مفيش حساسية مذكورة'}.\n(الملخص ده جاهز وهيتراجع مع الدكتور في الكشف.)`,
     uncertainFlags: hasUncertainDose
       ? [
           {
             id: `pflag_${Date.now()}_1`,
             field: 'Medication Dose / Timeline',
             excerpt: rawText.slice(0, 100),
-            reason: 'Uncertain dose or duration detected in patient narrative — verify with clinician.',
-            reasonAr: 'جرعة الدواء أو مدة الأعراض غير مؤكدة في حديث المريض — تحتاج مراجعة الطبيب.',
+            reason: 'Uncertain dose or duration detected in your note — your doctor will double-check this with you.',
+            reasonAr: 'جرعة الدواء أو مدة التعب مش أكيدة في كلامك — الدكتور هيتأكد منك وقت الكشف.',
             resolved: false,
           },
         ]
       : [],
+    recommendedSymptoms: getComplaintRecommendations({ text: rawText }).symptoms,
+    recommendedMeds: getComplaintRecommendations({ text: rawText }).meds,
+    recommendedConditions: getComplaintRecommendations({ text: rawText }).conditions,
     modelUsed: 'deterministic-bilingual-parser',
   };
 }
@@ -369,15 +443,14 @@ app.post('/api/portal/ai-scribe', async (req, res) => {
   try {
     if (audioBase64 && !useDemoFallback && !isAssemblyAiConfigured()) {
       return res.status(503).json({
-        error:
-          'ASSEMBLYAI_API_KEY is not configured in Secrets for audio input transcription.',
+        error: 'Voice transcription service is currently unavailable.',
         assemblyAiMissing: true,
       });
     }
 
     if (useDemoFallback || !isGeminiConfigured()) {
       if (!useDemoFallback && !isGeminiConfigured()) {
-        // Still allow AssemblyAI audio transcription if configured, or prompt demo
+        // Still allow audio transcription if configured, then extract deterministically
         if (audioBase64 && isAssemblyAiConfigured()) {
           const aai = await transcribeWithAssemblyAI({
             audioBase64: String(audioBase64),
@@ -388,8 +461,7 @@ app.post('/api/portal/ai-scribe', async (req, res) => {
           return res.json(deterministicBilingualPatientExtract(rawText));
         }
         return res.status(503).json({
-          error:
-            'GEMINI_API_KEY is not configured. Use Demo Bilingual Extraction or add your API key in Settings > Secrets.',
+          error: 'Smart note organization is currently in preview mode.',
           geminiMissing: true,
         });
       }
@@ -403,9 +475,40 @@ app.post('/api/portal/ai-scribe', async (req, res) => {
     });
     return res.json(result);
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'Patient AI Scribe extraction failed';
-    return res.status(500).json({ error: message });
+    return res
+      .status(500)
+      .json({ error: sanitizePublicError(err, 'Unable to organize your symptom notes right now.') });
+  }
+});
+
+app.post('/api/portal/recommendations', async (req, res) => {
+  const { complaintText, conditionsText } = req.body ?? {};
+  const text = String(complaintText || '').trim();
+  const conds = String(conditionsText || '').trim();
+
+  if (!text) {
+    const base = getComplaintRecommendations({ text: '', conditionsText: conds });
+    return res.json(base);
+  }
+
+  if (!isGeminiConfigured()) {
+    return res.json(getComplaintRecommendations({ text, conditionsText: conds }));
+  }
+
+  try {
+    const aiRecs = await runComplaintRecommendations({
+      complaintText: text,
+      conditionsText: conds,
+    });
+    return res.json(
+      getComplaintRecommendations({
+        text,
+        conditionsText: conds,
+        aiSuggestions: aiRecs,
+      })
+    );
+  } catch {
+    return res.json(getComplaintRecommendations({ text, conditionsText: conds }));
   }
 });
 
@@ -695,8 +798,7 @@ app.post('/api/ai/scribe', async (req, res) => {
   try {
     if (audioBase64 && !useDemoFallback && !isAssemblyAiConfigured()) {
       return res.status(503).json({
-        error:
-          'ASSEMBLYAI_API_KEY is not configured in Secrets for audio input transcription.',
+        error: 'Voice transcription service is currently unavailable.',
         assemblyAiMissing: true,
       });
     }
@@ -705,7 +807,7 @@ app.post('/api/ai/scribe', async (req, res) => {
     if (useDemoFallback || !isGeminiConfigured()) {
       if (!useDemoFallback && !isGeminiConfigured()) {
         return res.status(503).json({
-          error: 'GEMINI_API_KEY is not configured. Configure it in Settings > Secrets, or trigger Explicit Demo Scribe Mode.',
+          error: 'Clinical AI scribe is currently in preview mode.',
           geminiMissing: true,
         });
       }
@@ -1044,8 +1146,9 @@ app.post('/api/ai/scribe', async (req, res) => {
 
     return res.json({ note, autoPopulated, modelUsed: result.modelUsed });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'AI Scribe processing failed';
-    return res.status(500).json({ error: message });
+    return res
+      .status(500)
+      .json({ error: sanitizePublicError(err, 'Unable to process clinical note right now.') });
   }
 });
 
@@ -1154,7 +1257,7 @@ app.post('/api/ai/analyze-report', async (req, res) => {
     if (useDemoFallback || !isGeminiConfigured()) {
       if (!useDemoFallback && !isGeminiConfigured()) {
         return res.status(503).json({
-          error: 'GEMINI_API_KEY is not configured. Configure it in Settings > Secrets, or trigger Explicit Demo Report Extraction.',
+          error: 'Report analysis is currently in preview mode.',
           geminiMissing: true,
         });
       }
@@ -1278,8 +1381,9 @@ app.post('/api/ai/analyze-report', async (req, res) => {
       modelUsed: extracted.modelUsed,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Report extraction failed';
-    return res.status(500).json({ error: message });
+    return res
+      .status(500)
+      .json({ error: sanitizePublicError(err, 'Unable to extract lab report right now.') });
   }
 });
 
@@ -1460,7 +1564,7 @@ app.post('/api/ai/copilot', async (req, res) => {
     if (useDemoFallback || !isGeminiConfigured()) {
       if (!useDemoFallback && !isGeminiConfigured()) {
         return res.status(503).json({
-          error: 'GEMINI_API_KEY is not configured. Configure it in Settings > Secrets, or select Demo Curated Reference Mode.',
+          error: 'Clinical Co-Pilot is currently in preview mode.',
           geminiMissing: true,
         });
       }
@@ -1526,8 +1630,9 @@ app.post('/api/ai/copilot', async (req, res) => {
     });
     return res.json(answer);
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Clinical Co-Pilot failed';
-    return res.status(500).json({ error: message });
+    return res
+      .status(500)
+      .json({ error: sanitizePublicError(err, 'Unable to generate clinical guidance right now.') });
   }
 });
 
@@ -1540,6 +1645,8 @@ app.post('/api/encounters/:encounterId/finalize', async (req, res) => {
     followUpDays,
     anatomyIllustration,
     dispatchChannels,
+    patientEmail,
+    googleFormPrefilledUrl,
   } = req.body ?? {};
 
   const state = db.getState();
@@ -1552,7 +1659,29 @@ app.post('/api/encounters/:encounterId/finalize', async (req, res) => {
     return res.status(404).json({ error: 'Patient not found' });
   }
 
+  const trimmedFormUrl =
+    typeof googleFormPrefilledUrl === 'string'
+      ? googleFormPrefilledUrl.trim()
+      : (state.clinicSettings?.googleFormPrefilledUrl || '').trim();
+
+  if (trimmedFormUrl && !isAllowedGoogleFormUrl(trimmedFormUrl)) {
+    return res.status(400).json({
+      error:
+        'Please enter a valid HTTPS Google Forms pre-filled URL (docs.google.com/forms/... or forms.gle/...).',
+    });
+  }
+
+  const effectiveEmail =
+    typeof patientEmail === 'string'
+      ? patientEmail.trim()
+      : (patient.email || '').trim();
+
   const note = state.clinicalNotes.find((n) => n.encounterId === encounter.id);
+  const encExams = state.examinationFindings.filter((ex) => ex.encounterId === encounter.id);
+  const encInvestigations = state.investigations.filter(
+    (inv) => inv.encounterId === encounter.id || inv.patientId === patient.id
+  );
+  const encAllergies = state.allergies.filter((a) => a.patientId === patient.id);
   const encMeds = state.medications.filter(
     (m) => m.patientId === patient.id && (m.encounterId === encounter.id || m.isCurrentHomeMed)
   );
@@ -1565,38 +1694,85 @@ app.post('/api/encounters/:encounterId/finalize', async (req, res) => {
     });
   }
 
-  const approvedBy = physicianName || 'Dr. Karim Mansour, MD';
+  const clinician = state.users.find((u) => u.name === physicianName) || state.users[0];
+  const approvedBy = physicianName || clinician?.name || 'Dr. Karim Mansour, MD';
   const nowIso = new Date().toISOString();
   const followUpDateObj = new Date(
     Date.now() + (Number(followUpDays) || 14) * 86400000
   );
   const followUpDate = followUpDateObj.toISOString().slice(0, 10);
+  const clinicContact = '+20 2 2555 0100 · ShifaFlow Internal Medicine Clinic · Cairo';
 
   let finalSummaryEn = String(summaryEn || '').trim();
   let finalSummaryAr = String(summaryAr || '').trim();
+  let aiDraft: AiDischargeStructuredDraft | null = null;
 
-  if ((!finalSummaryEn || !finalSummaryAr) && isGeminiConfigured() && note) {
+  if (isGeminiConfigured()) {
     try {
-      const drafted = await runDischargeSummaryDraft({
+      const allergiesSummary =
+        encAllergies.length > 0
+          ? encAllergies.map((a) => `${a.substance} (${a.severity} — ${a.reaction})`).join('; ')
+          : note?.medicationsAndAllergiesSummary || 'Not documented';
+      const investigationsSummary =
+        encInvestigations.length > 0
+          ? encInvestigations
+              .map(
+                (i) =>
+                  `${i.title} [${i.orderedOrUploaded}, ${i.reportDate}]: ${
+                    i.extractedValues
+                      .map((v) => `${v.testName}=${v.value}${v.unit ? ` ${v.unit}` : ''} (${v.flag})`)
+                      .join(', ') || i.rawExtractedText || 'Reviewed'
+                  }`
+              )
+              .join('\n')
+          : 'None recorded';
+
+      aiDraft = await runDischargeSummaryDraft({
         patientName: patient.fullName,
-        approvedNote: `${note.chiefComplaint}\n${note.assessmentDraft}\n${note.planDraft}`,
+        patientAge: patient.age,
+        pastMedicalHistory: patient.pastMedicalHistory,
+        approvedNote: note
+          ? `Chief Complaint: ${note.chiefComplaint}\nHPI: ${note.historyOfPresentingIllness}\nAssessment: ${note.assessmentDraft}\nPlan: ${note.planDraft}`
+          : encounter.chiefComplaintPatient,
         approvedMedications: encMeds
-          .map((m) => `${m.name} ${m.dose} ${m.frequency}`)
+          .map((m) => `${m.name} ${m.dose} ${m.frequency} (${m.duration}) — ${m.instructions}`)
           .join('; '),
+        allergiesSummary,
+        investigationsSummary,
+        followUpDate,
       });
-      finalSummaryEn = finalSummaryEn || drafted.summaryEn;
-      finalSummaryAr = finalSummaryAr || drafted.summaryAr;
+      finalSummaryEn = finalSummaryEn || aiDraft.summaryEn;
+      finalSummaryAr = finalSummaryAr || aiDraft.summaryAr;
     } catch {
       // Fallback below
     }
   }
 
   if (!finalSummaryEn) {
-    finalSummaryEn = `Outpatient internal medicine consultation completed for ${patient.fullName}. Reviewed glycemic control, blood pressure, and laboratory panel. Follow the approved medication schedule carefully and return for scheduled review.`;
+    finalSummaryEn = `Outpatient internal medicine visit completed for ${patient.fullName}. Please follow your medication schedule carefully and return for your scheduled check-up.`;
   }
   if (!finalSummaryAr) {
-    finalSummaryAr = `تمت مراجعة الحالة بالعيادة الباطنية وتقييم مستويات السكر وضغط الدم ونتائج التحاليل. يرجى الالتزام بجدول الأدوية المعتمد والمراجعة في الموعد المحدد.`;
+    finalSummaryAr = `تمت مراجعة حالتك في العيادة الباطنية بنجاح. برجاء الالتزام بمواعيد الأدوية المكتوبة والمراجعة في الموعد المحدد.`;
   }
+
+  const structured = buildStructuredDischargeSections({
+    patient,
+    encounter,
+    note,
+    exams: encExams,
+    investigations: encInvestigations,
+    medications: encMeds,
+    allergies: encAllergies,
+    visitDate: nowIso.slice(0, 10),
+    followUpDate,
+    approvedBy,
+    specialty: clinician?.specialty,
+    specialtyAr: clinician?.specialtyAr,
+    clinicContact,
+    summaryEn: finalSummaryEn,
+    summaryAr: finalSummaryAr,
+    aiDraft,
+  });
 
   const dischargeDoc: DischargeDocument = {
     id: `dis_${Date.now()}`,
@@ -1614,31 +1790,40 @@ app.post('/api/encounters/:encounterId/finalize', async (req, res) => {
       duration: m.duration,
       instructions: m.instructions || 'Take as directed by physician',
     })),
-    warningSignsEn: [
-      'Chest pain, tightness, sweating, or sudden shortness of breath',
-      'Facial droop, arm weakness, slurred speech, or sudden severe dizziness',
-      'Persistent vomiting, confusion, or blood glucose consistently > 350 mg/dL',
-      'Severe allergic reaction (swelling of lips/face, hives, breathing trouble)',
-    ],
-    warningSignsAr: [
-      'ألم أو ضيق في الصدر أو تعرق شديد أو صعوبة مفاجئة في التنفس',
-      'ميل بالوجه أو ضعف مفاجئ بأحد الجانبين أو ثقل في اللسان',
-      'قيء مستمر أو تشوش أو ارتفاع سكر الدم أعلى من ٣٥٠ مجم/ديسيلتر',
-      'أعراض حساسية شديدة مثل تورم الوجه أو الشفتين أو ضيق التنفس',
-    ],
+    warningSignsEn: structured.warningSignsEn,
+    warningSignsAr: structured.warningSignsAr,
     followUpDate,
-    followUpInstructionsEn: `Schedule outpatient review on ${followUpDate} with repeat fasting glucose and home BP log.`,
-    followUpInstructionsAr: `المتابعة بالعيادة بتاريخ ${followUpDate} مع إحضار قياسات السكر والضغط المنزلية.`,
-    clinicContact: '+20 2 2555 0100 · ShifaFlow Internal Medicine Clinic · Cairo',
+    followUpInstructionsEn: structured.followUpInstructionsEn,
+    followUpInstructionsAr: structured.followUpInstructionsAr,
+    clinicContact,
     anatomyIllustration: (anatomyIllustration as AnatomyIllustrationKey) || 'endocrine_metabolic',
     approvedByPhysician: approvedBy,
     approvedAt: nowIso,
     dispatchedChannels: Array.isArray(dispatchChannels)
       ? dispatchChannels
       : ['portal', 'whatsapp_preview'],
+    structuredSections: structured.en,
+    structuredSectionsAr: structured.ar,
   };
 
+  const googleFormDispatch = await submitDischargeToGoogleForm({
+    prefilledUrl: trimmedFormUrl,
+    patientEmail: effectiveEmail,
+    dischargeDoc,
+  });
+  dischargeDoc.googleFormDispatch = googleFormDispatch;
+
   db.update((draft) => {
+    const p = draft.patients.find((pt) => pt.id === patient.id);
+    if (p && typeof patientEmail === 'string') {
+      p.email = effectiveEmail;
+    }
+    if (typeof googleFormPrefilledUrl === 'string') {
+      draft.clinicSettings = {
+        googleFormPrefilledUrl: trimmedFormUrl,
+      };
+    }
+
     const enc = draft.encounters.find((e) => e.id === encounter.id);
     if (enc) {
       enc.status = 'finalized';
@@ -1781,12 +1966,12 @@ app.post('/api/follow-ups/:followUpId/submit', (req, res) => {
       fu.escalationGuidance =
         'URGENT ESCALATION: Your reported symptoms require immediate medical assessment. Please seek emergency care or call 123 right away rather than waiting for a routine follow-up.';
       fu.escalationGuidanceAr =
-        'تصعيد عاجل: الأعراض المبلغ عنها تستدعي تقييماً طبياً فورياً. يرجى التوجه للطوارئ أو الاتصال بالإسعاف (١٢٣) فوراً.';
+        'تنبيه طوارئ عاجل: الأعراض اللي قلت عليها دي محتاجة كشف فوري في الطوارئ. لو سمحت روح أقرب مستشفى أو اتصل بالإسعاف (١٢٣) دلوقتي.';
     } else if (symptomTrajectory === 'worsened') {
       fu.escalationGuidance =
         'CLINIC ESCALATION: Because symptoms have worsened, the clinic team has been alerted for a priority physician call today.';
       fu.escalationGuidanceAr =
-        'تنبيه متابعة: نظراً لتفاقم الأعراض، تم إرسال إشعار فوري للطبيب للتواصل معكم اليوم.';
+        'تنبيه متابعة للعيادة: عشان الأعراض زادت، بعتنا إشعار فوري للدكتور عشان يكلمك النهاردة.';
     }
     updatedFu = fu;
 

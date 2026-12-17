@@ -578,6 +578,7 @@ export default function App() {
             onChangeLang={setLang}
             initialSection={patientPortalInitialSection}
             activePatientMrn={portalActiveMrn}
+            geminiConfigured={geminiConfigured}
             assemblyAiConfigured={assemblyAiConfigured}
             onDataMutated={refreshAll}
             onGenerateDemo={handleResetDemo}
@@ -670,6 +671,8 @@ export default function App() {
                 geminiConfigured={geminiConfigured}
                 assemblyAiConfigured={assemblyAiConfigured}
                 storageMode={storageMode}
+                googleFormPrefilledUrl={dbState.clinicSettings?.googleFormPrefilledUrl || ''}
+                onSettingsUpdated={refreshAll}
                 onResetDemo={handleResetDemo}
                 onClearDemo={handleClearDemo}
               />
@@ -786,6 +789,7 @@ export default function App() {
                     onSelectPatient={handleSelectPatient}
                     onSelectEncounter={setSelectedEncounterId}
                     onCreateEncounter={handleCreateEncounter}
+                    onPatientUpdated={refreshAll}
                   />
                 )}
 
@@ -843,6 +847,7 @@ export default function App() {
                     investigations={activeInvestigations}
                     medications={activeMedications}
                     dischargeDoc={activeDischarge}
+                    googleFormPrefilledUrl={dbState.clinicSettings?.googleFormPrefilledUrl || ''}
                     lang={lang}
                     onFinalized={refreshAll}
                     onOpenPatientPortalDischarge={() => {

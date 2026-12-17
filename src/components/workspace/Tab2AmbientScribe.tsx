@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -48,6 +48,8 @@ export function Tab2AmbientScribe({
   const [transcript, setTranscript] = useState(
     note?.rawTranscript || encounter.intakeVoiceOrText || ''
   );
+  const transcriptRef = useRef(transcript);
+  transcriptRef.current = transcript;
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [needsDemoPrompt, setNeedsDemoPrompt] = useState(false);
@@ -70,21 +72,90 @@ export function Tab2AmbientScribe({
   const [assessment, setAssessment] = useState(note?.assessmentDraft || '');
   const [plan, setPlan] = useState(note?.planDraft || '');
 
-  const voice = useBilingualVoice(
-    (spokenChunk) => {
-      setTranscript((prev) => (prev ? `${prev}\n${spokenChunk}` : spokenChunk));
-    },
-    { speakerLabels: true }
-  );
-
   const syncFromNote = (nextNote: ClinicalNote) => {
     setChiefComplaint(nextNote.chiefComplaint);
     setHpi(nextNote.historyOfPresentingIllness);
     setMedsSummary(nextNote.medicationsAndAllergiesSummary);
     setAssessment(nextNote.assessmentDraft);
     setPlan(nextNote.planDraft);
-    if (nextNote.rawTranscript) setTranscript(nextNote.rawTranscript);
+    if (nextNote.rawTranscript) {
+      transcriptRef.current = nextNote.rawTranscript;
+      setTranscript(nextNote.rawTranscript);
+    }
   };
+
+  const processTranscriptWithScribe = async (
+    textToProcess: string,
+    useDemoFallback = !geminiConfigured,
+    audioData?: { audioBase64?: string | null; audioMimeType?: string | null }
+  ) => {
+    if (!consentConfirmed) {
+      setErrorMsg(
+        lang === 'ar'
+          ? 'موافقة المريض الصريحة مطلوبة قبل التوثيق الذكي.'
+          : 'Explicit patient consent is required before running AI Scribe.'
+      );
+      return;
+    }
+    setLoading(true);
+    setErrorMsg(null);
+    setNeedsDemoPrompt(false);
+    setNeedsAudioDemoPrompt(false);
+
+    try {
+      const res = await fetch('/api/ai/scribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          encounterId: encounter.id,
+          patientId: patient.id,
+          transcriptText: textToProcess,
+          audioBase64: useDemoFallback ? undefined : audioData?.audioBase64,
+          audioMimeType: useDemoFallback ? undefined : audioData?.audioMimeType,
+          consentConfirmed,
+          useDemoFallback,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.geminiMissing) {
+          if (!useDemoFallback) {
+            return await processTranscriptWithScribe(textToProcess, true, audioData);
+          }
+          setNeedsDemoPrompt(true);
+        }
+        if (data.assemblyAiMissing) setNeedsAudioDemoPrompt(true);
+        throw new Error(data.error || 'Scribe request failed');
+      }
+      syncFromNote(data.note);
+      if (data.autoPopulated) {
+        setAutoPopulatedSummary(data.autoPopulated);
+      }
+      await onNoteUpdated();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Scribe failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const voice = useBilingualVoice(
+    (spokenChunk) => {
+      const combined = transcriptRef.current.trim()
+        ? `${transcriptRef.current.trim()}\n${spokenChunk}`
+        : spokenChunk;
+      transcriptRef.current = combined;
+      setTranscript(combined);
+    },
+    {
+      speakerLabels: true,
+      onAutoExtract: async () => {
+        if (consentConfirmed) {
+          await processTranscriptWithScribe(transcriptRef.current, !geminiConfigured);
+        }
+      },
+    }
+  );
 
   const handleToggleRecording = async () => {
     if (!consentConfirmed) {
@@ -110,49 +181,10 @@ export function Tab2AmbientScribe({
   };
 
   const processWithScribe = async (useDemoFallback = false) => {
-    if (!consentConfirmed) {
-      setErrorMsg(
-        lang === 'ar'
-          ? 'موافقة المريض الصريحة مطلوبة قبل التوثيق الذكي.'
-          : 'Explicit patient consent is required before running AI Scribe.'
-      );
-      return;
-    }
-    setLoading(true);
-    setErrorMsg(null);
-    setNeedsDemoPrompt(false);
-    setNeedsAudioDemoPrompt(false);
-
-    try {
-      const res = await fetch('/api/ai/scribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          encounterId: encounter.id,
-          patientId: patient.id,
-          transcriptText: transcript,
-          audioBase64: useDemoFallback ? undefined : voice.audioBase64,
-          audioMimeType: useDemoFallback ? undefined : voice.audioMimeType,
-          consentConfirmed,
-          useDemoFallback,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        if (data.geminiMissing) setNeedsDemoPrompt(true);
-        if (data.assemblyAiMissing) setNeedsAudioDemoPrompt(true);
-        throw new Error(data.error || 'Scribe request failed');
-      }
-      syncFromNote(data.note);
-      if (data.autoPopulated) {
-        setAutoPopulatedSummary(data.autoPopulated);
-      }
-      await onNoteUpdated();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Scribe failed');
-    } finally {
-      setLoading(false);
-    }
+    await processTranscriptWithScribe(transcript, useDemoFallback, {
+      audioBase64: voice.audioBase64,
+      audioMimeType: voice.audioMimeType,
+    });
   };
 
   const saveOrApproveNote = async (approve: boolean) => {
@@ -193,39 +225,13 @@ export function Tab2AmbientScribe({
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {lang === 'ar'
                   ? 'التسجيل الصوتي الثنائي اللغة (عربي مصري + إنجليزي)'
-                  : 'Bilingual Consultation Capture (Egyptian Arabic & English)'}
+                  : 'Bilingual Consultation Capture (Arabic & English)'}
               </h3>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                {assemblyAiConfigured
-                  ? 'AssemblyAI Audio Ready'
-                  : 'ASSEMBLYAI_API_KEY needed for audio'}{' '}
-                · {geminiConfigured ? 'Gemini SOAP Ready' : 'Demo SOAP Extraction Ready'}
+                {lang === 'ar'
+                  ? 'يدعم العربية المصرية والإنجليزية تلقائياً مع استخلاص البيانات فور إيقاف التسجيل'
+                  : 'Automatically supports Arabic & English and extracts findings when stopped'}
               </span>
-            </div>
-
-            <div className="inline-flex p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg">
-              <button
-                type="button"
-                onClick={() => voice.setSpeechLang('ar-EG')}
-                className={`px-2 py-1 text-[11px] font-medium rounded-md ${
-                  voice.speechLang === 'ar-EG'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                مصري (ar-EG)
-              </button>
-              <button
-                type="button"
-                onClick={() => voice.setSpeechLang('en-US')}
-                className={`px-2 py-1 text-[11px] font-medium rounded-md ${
-                  voice.speechLang === 'en-US'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                English (en-US)
-              </button>
             </div>
           </div>
 
@@ -248,15 +254,15 @@ export function Tab2AmbientScribe({
             {!voice.isRecording ? (
               <button
                 type="button"
-                disabled={voice.isTranscribing}
+                disabled={voice.isTranscribing || loading}
                 onClick={handleToggleRecording}
                 className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition-colors whitespace-nowrap"
               >
                 <Mic className="w-4 h-4" />
                 <span>
                   {lang === 'ar'
-                    ? `بدء التسجيل (${voice.speechLang === 'ar-EG' ? 'مصري' : 'إنجليزي'})`
-                    : `Start Capture (${voice.speechLang})`}
+                    ? 'بدء التسجيل (عربي وإنجليزي)'
+                    : 'Start Capture (Arabic & English)'}
                 </span>
               </button>
             ) : (
@@ -302,9 +308,17 @@ export function Tab2AmbientScribe({
           {voice.isTranscribing && (
             <div className="text-xs font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-3 py-2 rounded-lg">
               {lang === 'ar'
-                ? 'جاري تفريغ التسجيل وتمييز المتحدثين عبر AssemblyAI...'
-                : 'Transcribing encounter audio with speaker labels via AssemblyAI...'}
+                ? 'جاري تحويل التسجيل الصوتي إلى نص وتمييز المتحدثين...'
+                : 'Converting consultation audio to text with speaker labels...'}
             </div>
+          )}
+
+          {!assemblyAiConfigured && !voice.voiceError && (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {lang === 'ar'
+                ? 'يمكنك التحدث أو تحميل ملف صوتي أو استخدام الحوار الجاهز أو الكتابة مباشرة.'
+                : 'Speak directly, upload an audio file, load the sample consultation, or type below.'}
+            </p>
           )}
 
           {voice.voiceError && (
@@ -320,8 +334,8 @@ export function Tab2AmbientScribe({
                   className="px-3 py-1.5 rounded-md bg-teal-600 text-white text-xs font-semibold"
                 >
                   {lang === 'ar'
-                    ? 'تجربة التفريغ الصوتي التجريبي (متحدثين)'
-                    : 'Run Demo Audio Transcription'}
+                    ? 'تجربة مثال صوتي (دكتور ومريض)'
+                    : 'Try Sample Audio Consultation'}
                 </button>
               )}
             </div>
@@ -333,11 +347,9 @@ export function Tab2AmbientScribe({
                 {lang === 'ar' ? 'ملف صوتي:' : 'Audio clip:'}{' '}
                 <span className="font-mono">{voice.audioFileName}</span>
               </span>
-              {voice.transcribedBy && (
+              {voice.hasTranscribed && (
                 <span className="text-[11px] font-semibold">
-                  {lang === 'ar'
-                    ? `تم التفريغ (${voice.transcribedBy})`
-                    : `Transcribed (${voice.transcribedBy})`}
+                  {lang === 'ar' ? 'تم التفريغ' : 'Transcribed'}
                 </span>
               )}
             </div>

@@ -521,9 +521,6 @@ export function Tab5TreatmentCoPilot({
                     ? 'تنبيه: غير موثق بدليل مرجعي بالعيادة'
                     : 'Not Guideline-Verified (Outside Curated Scope)'}
                 </span>
-                <span className="text-[11px] font-mono text-slate-400">
-                  {copilotResponse.modelUsed}
-                </span>
               </div>
 
               <p className="text-xs leading-relaxed text-slate-800 dark:text-slate-200">

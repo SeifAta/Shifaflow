@@ -9,6 +9,9 @@ import type {
 const DATA_DIR = path.resolve(process.cwd(), '.data');
 const DB_FILE = path.join(DATA_DIR, 'shifaflow-db.json');
 
+export const DEFAULT_GOOGLE_FORM_PREFILLED_URL =
+  'https://docs.google.com/forms/d/e/1FAIpQLSe_V2t3oDOroDruY1voeswTOGs3ktmcNpTO0YwUDrtkyW35Wg/viewform?usp=pp_url&entry.2040458171=d&entry.1100514088=d&entry.197190429=dd&entry.1031908566=d&entry.588327543=d&entry.1637068369=d&entry.1682431181=d&entry.1119199239=d&entry.504758808=d&entry.396377875=d&entry.1579582191=d&entry.1503121597=d';
+
 export const EXAM_SYSTEM_KEYS: ExamSystemKey[] = [
   'general',
   'mental_status',
@@ -54,6 +57,9 @@ export function createEmptyDatabase(): ClinicDatabaseState {
     notifications: [],
     dischargeDocuments: [],
     consentRecords: [],
+    clinicSettings: {
+      googleFormPrefilledUrl: DEFAULT_GOOGLE_FORM_PREFILLED_URL,
+    },
   };
 }
 
@@ -664,6 +670,9 @@ export function createSeedDatabase(): ClinicDatabaseState {
         language: 'ar',
       },
     ],
+    clinicSettings: {
+      googleFormPrefilledUrl: DEFAULT_GOOGLE_FORM_PREFILLED_URL,
+    },
   };
 }
 
@@ -680,7 +689,14 @@ class LocalClinicStore {
         const raw = fs.readFileSync(DB_FILE, 'utf-8');
         const parsed = JSON.parse(raw) as ClinicDatabaseState;
         if (parsed && Array.isArray(parsed.patients) && Array.isArray(parsed.encounters)) {
-          return parsed;
+          return {
+            ...parsed,
+            clinicSettings: {
+              googleFormPrefilledUrl:
+                parsed.clinicSettings?.googleFormPrefilledUrl ||
+                DEFAULT_GOOGLE_FORM_PREFILLED_URL,
+            },
+          };
         }
       }
     } catch {

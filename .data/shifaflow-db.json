@@ -29,5 +29,8 @@
   "followUps": [],
   "notifications": [],
   "dischargeDocuments": [],
-  "consentRecords": []
+  "consentRecords": [],
+  "clinicSettings": {
+    "googleFormPrefilledUrl": ""
+  }
 }

@@ -21,12 +21,12 @@ export function evaluateDeterministicTriage(
 
   if (responses.chestPainWithSweatingOrDyspnea === 'yes') {
     triggeredFlags.push('Severe or persistent chest pain with sweating or breathlessness');
-    triggeredFlagsAr.push('ألم شديد أو مستمر بالصدر مصحوب بتعرق أو ضيق تنفس');
+    triggeredFlagsAr.push('وجع شديد أو مستمر في الصدر مع عرق أو كتمة نفس');
   }
 
   if (responses.strokeSignsFacialDroopWeaknessSpeech === 'yes') {
     triggeredFlags.push('Possible stroke warning signs (facial droop, one-sided weakness, or speech difficulty)');
-    triggeredFlagsAr.push('علامات تحذيرية محتملة للسكتة الدماغية (ميل بالوجه، ضعف بأحد الجانبين، أو صعوبة بالكلام)');
+    triggeredFlagsAr.push('علامات خطيرة محتملة زي عوجة في الوش، ضعف في نص الجسم، أو صعوبة في الكلام');
   }
 
   if (
@@ -34,12 +34,12 @@ export function evaluateDeterministicTriage(
     (typeof vitals?.spo2 === 'number' && vitals.spo2 < 92)
   ) {
     triggeredFlags.push('Severe breathing difficulty, cyanosis, or reduced oxygen saturation (SpO2 < 92%)');
-    triggeredFlagsAr.push('صعوبة شديدة في التنفس أو ازرقاق الشفاه أو انخفاض نسبة الأكسجين');
+    triggeredFlagsAr.push('نهجان شديد وصعوبة في النفس أو ازرقاق الشفايف أو نقص الأكسجين');
   }
 
   if (responses.alteredConsciousnessOrAnaphylaxisOrBleedingOrSepsis === 'yes') {
     triggeredFlags.push('Altered consciousness, severe allergic reaction, major bleeding, or suspected sepsis');
-    triggeredFlagsAr.push('تغير في درجة الوعي أو حساسية شديدة أو نزيف حاد أو اشتباه تسمم دموي');
+    triggeredFlagsAr.push('إغماء أو توهان، حساسية شديدة بتورم، نزيف جامد، أو حرارة عالية برعشة');
   }
 
   if (
@@ -47,7 +47,7 @@ export function evaluateDeterministicTriage(
     (typeof vitals?.randomGlucoseMgDl === 'number' && vitals.randomGlucoseMgDl >= 350)
   ) {
     triggeredFlags.push('Severe hyperglycemia warning (glucose >= 350 mg/dL or vomiting/confusion)');
-    triggeredFlagsAr.push('تحذير ارتفاع حاد بسكر الدم مصحوب بقيء أو تشوش');
+    triggeredFlagsAr.push('ارتفاع جامد في السكر مع ترجيع أو توهان');
   }
 
   if (triggeredFlags.length > 0) {
@@ -59,11 +59,11 @@ export function evaluateDeterministicTriage(
       disclaimer:
         'Preliminary rule-based screening only — not a medical diagnosis. Immediate in-person emergency evaluation is indicated.',
       disclaimerAr:
-        'هذا فحص مبدئي قائم على قواعد محددة وليس تشخيصاً طبياً. يُنصح بالتوجه الفوري للطوارئ.',
+        'ده فحص أمان مبدئي ومش تشخيص طبي. الأعراض دي محتاجة تقييم طوارئ فوراً.',
       emergencyInstructions:
         'URGENT: Please seek immediate emergency medical care or call emergency services (123 in Egypt) right away. Do not wait for a routine outpatient appointment.',
       emergencyInstructionsAr:
-        'تحذير عاجل: يرجى التوجه فوراً إلى أقرب قسم طوارئ أو الاتصال بالإسعاف (123). لا تنتظر موعد العيادة الاعتيادي.',
+        'تنبيه مهم جداً: لو سمحت روح أقرب مستشفى طوارئ فوراً أو اتصل بالإسعاف (١٢٣) دلوقتي. ما تستناش ميعاد العيادة العادي.',
       evaluatedAt: new Date().toISOString(),
     };
   }
@@ -77,7 +77,7 @@ export function evaluateDeterministicTriage(
       disclaimer:
         `${unansweredCount} screening question(s) remain unanswered. Unanswered items are NOT treated as negative; clinician review is required.`,
       disclaimerAr:
-        `توجد ${unansweredCount} أسئلة بدون إجابة. الأسئلة غير المجابة لا تُعتبر سلبية وتستلزم مراجعة الطبيب.`,
+        `لسه في ${unansweredCount} أسئلة مجاوبتش عليهم. أي سؤال من غير إجابة مش بنعتبره سليم، والدكتور هيراجعه معاك بنفسه.`,
       evaluatedAt: new Date().toISOString(),
     };
   }
@@ -90,7 +90,7 @@ export function evaluateDeterministicTriage(
     disclaimer:
       'Preliminary screening did not trigger listed red flags. Note: A negative screen never proves an emergency is absent; clinician evaluation remains required.',
     disclaimerAr:
-      'لم يظهر الفحص المبدئي علامات خطر مسجلة. تنبيه: النتيجة السلبية لا تنفي وجود حالة طارئة وتبقى مراجعة الطبيب ضرورية.',
+      'الفحص المبدئي مظهرتش فيه علامات خطر طارئة. بس افتكر دايماً إن ده فحص أولي ومش بديل عن كشف الدكتور.',
     evaluatedAt: new Date().toISOString(),
   };
 }

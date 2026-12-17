@@ -14,70 +14,105 @@ export function downloadDischargePdf(docData: DischargeDocument): void {
   const left = 44;
   const maxWidth = 505;
 
-  const addLine = (text: string, size = 10, bold = false, spacing = 16) => {
-    pdf.setFont('helvetica', bold ? 'bold' : 'normal');
-    pdf.setFontSize(size);
-    const wrapped = pdf.splitTextToSize(text, maxWidth);
-    for (const line of wrapped) {
-      if (y > 760) {
-        pdf.addPage();
-        y = 48;
-      }
-      pdf.text(line, left, y);
-      y += spacing;
+  const ensureSpace = (needed = 24) => {
+    if (y + needed > 760) {
+      pdf.addPage();
+      y = 48;
     }
   };
 
-  addLine('SHIFAFLOW AI — PATIENT DISCHARGE CARD', 15, true, 22);
-  addLine(
-    `Patient: ${docData.patientName}  |  Visit Date: ${docData.visitDate}`,
-    10,
-    true,
-    18
-  );
-  addLine(
-    `Approved by: ${docData.approvedByPhysician} (${docData.approvedAt.slice(0, 10)})`,
-    9,
-    false,
-    20
-  );
+  const addLine = (text: string, size = 10, bold = false, spacing = 14) => {
+    if (!text.trim()) return;
+    pdf.setFont('helvetica', bold ? 'bold' : 'normal');
+    pdf.setFontSize(size);
+    for (const rawLine of text.split('\n')) {
+      const wrapped = pdf.splitTextToSize(rawLine || ' ', maxWidth);
+      for (const line of wrapped) {
+        ensureSpace(spacing);
+        pdf.text(line, left, y);
+        y += spacing;
+      }
+    }
+  };
 
-  addLine('VISIT SUMMARY', 11, true, 16);
-  addLine(docData.summaryEn, 10, false, 15);
-  y += 8;
+  const addSection = (title: string, body: string) => {
+    ensureSpace(36);
+    addLine(title, 11, true, 16);
+    addLine(body || 'No relevant findings.', 9.5, false, 13.5);
+    y += 8;
+  };
 
-  addLine('APPROVED MEDICATION SCHEDULE', 11, true, 16);
-  for (const med of docData.medicationSchedule) {
-    addLine(
-      `• ${med.name} — ${med.dose}, ${med.frequency} (${med.duration}). ${med.instructions}`,
-      10,
-      false,
-      15
+  addLine('SHIFAFLOW CLINIC — PATIENT DISCHARGE NOTE', 15, true, 22);
+  y += 4;
+
+  const s = docData.structuredSections;
+  if (s) {
+    addSection('1. Patient and Visit Information', s.patientAndVisitInfo);
+    addSection('2. Diagnosis and Clinical Summary', s.diagnosisAndClinicalSummary);
+
+    ensureSpace(44);
+    addLine('3. Medications and Prescription', 11, true, 16);
+    if (docData.medicationSchedule.length > 0) {
+      addLine('Medication | Dose | Frequency | Duration', 9.5, true, 14);
+      for (const med of docData.medicationSchedule) {
+        addLine(
+          `${med.name}  |  ${med.dose || '-'}  |  ${med.frequency || '-'}  |  ${med.duration || '-'}`,
+          9.5,
+          false,
+          13.5
+        );
+        if (med.instructions) {
+          addLine(`  How to take: ${med.instructions}`, 9, false, 13);
+        }
+      }
+    } else {
+      addLine(s.medicationsAndPrescription || 'No relevant findings.', 9.5, false, 13.5);
+    }
+    y += 8;
+
+    addSection('4. Home Care Instructions', s.homeCareInstructions);
+    addSection('5. Warning Signs and When to Seek Medical Help', s.warningSignsFormatted);
+    addSection('6. Follow-up Plan', s.followUpPlan);
+    addSection('7. Investigations and Pending Results', s.investigationsAndPendingResults);
+    addSection('8. Patient-Specific Instructions', s.patientSpecificInstructions);
+    addSection('9. Patient Education', s.patientEducation);
+    addSection('10. Physician and Clinic Contact Information', s.physicianAndClinicContact);
+    addSection('11. Allergies and Medication Safety', s.allergiesAndMedicationSafety);
+  } else {
+    addSection(
+      '1. Patient and Visit Information',
+      `Patient: ${docData.patientName}\nVisit Date: ${docData.visitDate}\nPhysician: ${docData.approvedByPhysician}`
+    );
+    addSection('2. Diagnosis and Clinical Summary', docData.summaryEn);
+    ensureSpace(44);
+    addLine('3. Medications and Prescription', 11, true, 16);
+    if (docData.medicationSchedule.length > 0) {
+      addLine('Medication | Dose | Frequency | Duration', 9.5, true, 14);
+      for (const med of docData.medicationSchedule) {
+        addLine(
+          `${med.name}  |  ${med.dose}  |  ${med.frequency}  |  ${med.duration}`,
+          9.5,
+          false,
+          13.5
+        );
+      }
+    } else {
+      addLine('No relevant findings.', 9.5, false, 14);
+    }
+    y += 8;
+    addSection(
+      '5. Warning Signs and When to Seek Medical Help',
+      docData.warningSignsEn.map((w) => `- ${w}`).join('\n')
+    );
+    addSection(
+      '6. Follow-up Plan',
+      `Follow-up Date: ${docData.followUpDate}\n${docData.followUpInstructionsEn}`
+    );
+    addSection(
+      '10. Physician and Clinic Contact Information',
+      `Physician: ${docData.approvedByPhysician}\nClinic Contact: ${docData.clinicContact}`
     );
   }
-  y += 8;
-
-  addLine('URGENT WARNING SIGNS — SEEK IMMEDIATE CARE IF:', 11, true, 16);
-  for (const sign of docData.warningSignsEn) {
-    addLine(`• ${sign}`, 10, false, 15);
-  }
-  y += 8;
-
-  addLine('FOLLOW-UP INSTRUCTIONS', 11, true, 16);
-  addLine(
-    `Follow-up Date: ${docData.followUpDate} — ${docData.followUpInstructionsEn}`,
-    10,
-    false,
-    15
-  );
-  addLine(`Clinic Contact: ${docData.clinicContact}`, 9, false, 16);
-  y += 12;
-  addLine(
-    'Academic Prototype Disclaimer: Synthetic data demonstration only. Follow clinician instructions.',
-    8,
-    false,
-    12
-  );
 
   pdf.save(`ShifaFlow_Discharge_${docData.patientName.replace(/\s+/g, '_')}.pdf`);
 }

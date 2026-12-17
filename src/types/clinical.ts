@@ -228,6 +228,30 @@ export type AnatomyIllustrationKey =
   | 'gastrointestinal'
   | 'neurological';
 
+export interface GoogleFormDispatchResult {
+  status: 'sent' | 'skipped' | 'failed';
+  recipientEmail?: string;
+  submittedAt?: string;
+  message?: string;
+  prefilledSubmitUrl?: string;
+}
+
+export interface StructuredDischargeSections {
+  patientAndVisitInfo: string;
+  diagnosisAndClinicalSummary: string;
+  medicationsAndPrescription: string;
+  allergiesAndMedicationSafety: string;
+  homeCareInstructions: string;
+  warningSignsEmergency: string[];
+  warningSignsContactDoctor: string[];
+  warningSignsFormatted: string;
+  followUpPlan: string;
+  investigationsAndPendingResults: string;
+  patientSpecificInstructions: string;
+  patientEducation: string;
+  physicianAndClinicContact: string;
+}
+
 export interface DischargeDocument {
   id: string;
   encounterId: string;
@@ -254,6 +278,9 @@ export interface DischargeDocument {
   approvedByPhysician: string;
   approvedAt: string;
   dispatchedChannels: Array<'portal' | 'email' | 'whatsapp_preview'>;
+  structuredSections?: StructuredDischargeSections;
+  structuredSectionsAr?: StructuredDischargeSections;
+  googleFormDispatch?: GoogleFormDispatchResult;
 }
 
 export interface Encounter {
@@ -297,6 +324,10 @@ export interface PatientSnapshot {
   }>;
 }
 
+export interface ClinicSettings {
+  googleFormPrefilledUrl: string;
+}
+
 export interface ClinicDatabaseState {
   users: ClinicUser[];
   patients: Patient[];
@@ -310,4 +341,5 @@ export interface ClinicDatabaseState {
   notifications: NotificationItem[];
   dischargeDocuments: DischargeDocument[];
   consentRecords: ConsentRecord[];
+  clinicSettings?: ClinicSettings;
 }

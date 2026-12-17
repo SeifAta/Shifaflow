@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
-export type SpeechLangCode = 'ar-EG' | 'en-US';
-
 export interface UseBilingualVoiceOptions {
   speakerLabels?: boolean;
+  onAutoExtract?: (transcribedChunk: string) => void | Promise<void>;
 }
 
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // 10 MB limit matching server JSON payload limit
@@ -12,14 +11,13 @@ export function useBilingualVoice(
   onTranscriptAppend: (text: string) => void,
   options?: UseBilingualVoiceOptions
 ) {
-  const [speechLang, setSpeechLang] = useState<SpeechLangCode>('ar-EG');
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [audioBase64, setAudioBase64] = useState<string | null>(null);
   const [audioMimeType, setAudioMimeType] = useState<string | null>(null);
   const [audioFileName, setAudioFileName] = useState<string | null>(null);
-  const [transcribedBy, setTranscribedBy] = useState<string | null>(null);
+  const [hasTranscribed, setHasTranscribed] = useState(false);
   const [assemblyAiMissing, setAssemblyAiMissing] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
@@ -29,6 +27,8 @@ export function useBilingualVoice(
   const chunksRef = useRef<Blob[]>([]);
   const onTranscriptRef = useRef(onTranscriptAppend);
   onTranscriptRef.current = onTranscriptAppend;
+  const onAutoExtractRef = useRef(options?.onAutoExtract);
+  onAutoExtractRef.current = options?.onAutoExtract;
 
   useEffect(() => {
     return () => {
@@ -81,21 +81,29 @@ export function useBilingualVoice(
         if (data.assemblyAiMissing) {
           setAssemblyAiMissing(true);
         }
-        setVoiceError(data.error || 'AssemblyAI audio transcription failed.');
+        setVoiceError(
+          data.error ||
+            'Unable to convert voice recording to text right now. Please type below or try the sample.'
+        );
         return false;
       }
 
-      if (data.transcript) {
-        onTranscriptRef.current(String(data.transcript));
+      const transcriptText = data.transcript ? String(data.transcript).trim() : '';
+      if (transcriptText) {
+        onTranscriptRef.current(transcriptText);
       }
-      setTranscribedBy(String(data.modelUsed || 'assemblyai'));
-      // Clear raw base64 once transcribed so SOAP extraction does not re-transcribe duplicate audio
+      setHasTranscribed(true);
+      // Clear raw base64 once transcribed so extraction does not re-transcribe duplicate audio
       setAudioBase64(null);
       setAssemblyAiMissing(false);
+
+      if (transcriptText && onAutoExtractRef.current) {
+        await onAutoExtractRef.current(transcriptText);
+      }
       return true;
-    } catch (err) {
+    } catch {
       setVoiceError(
-        err instanceof Error ? err.message : 'Network error during audio transcription.'
+        'Connection interrupted while converting voice to text. Please try again or type below.'
       );
       return false;
     } finally {
@@ -106,11 +114,11 @@ export function useBilingualVoice(
   const startCapture = async () => {
     setVoiceError(null);
     setAssemblyAiMissing(false);
-    setTranscribedBy(null);
+    setHasTranscribed(false);
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setVoiceError(
-        'Microphone capture is unavailable in this browser context. You can upload an audio file for AssemblyAI transcription, type directly in Arabic/English, or load the bilingual sample.'
+        'Microphone capture is unavailable in this browser. You can upload a voice clip or type directly in Arabic or English.'
       );
       return;
     }
@@ -134,7 +142,7 @@ export function useBilingualVoice(
           const b64 = dataUrl.split(',')[1] || '';
           setAudioBase64(b64);
           setAudioMimeType(blob.type || mimeType);
-          setAudioFileName(`voice_capture_${Date.now()}.webm`);
+          setAudioFileName(`voice_recording_${Date.now()}.webm`);
           if (b64) {
             void transcribeAudio(false, b64, blob.type || mimeType);
           }
@@ -153,7 +161,7 @@ export function useBilingualVoice(
       }, 1000);
     } catch {
       setVoiceError(
-        'Microphone permission denied or unavailable. Upload an audio file for AssemblyAI transcription, type in Arabic/English, or load the bilingual sample.'
+        'Microphone access was denied or unavailable. You can upload a voice clip or type directly in Arabic or English.'
       );
     }
   };
@@ -173,7 +181,7 @@ export function useBilingualVoice(
   const attachAudioFile = (file: File) => {
     setVoiceError(null);
     setAssemblyAiMissing(false);
-    setTranscribedBy(null);
+    setHasTranscribed(false);
 
     if (file.size > MAX_AUDIO_BYTES) {
       setVoiceError(
@@ -201,21 +209,19 @@ export function useBilingualVoice(
     setAudioBase64(null);
     setAudioMimeType(null);
     setAudioFileName(null);
-    setTranscribedBy(null);
+    setHasTranscribed(false);
     setAssemblyAiMissing(false);
     setVoiceError(null);
   };
 
   return {
-    speechLang,
-    setSpeechLang,
     isRecording,
     isTranscribing,
     recordingSeconds,
     audioBase64,
     audioMimeType,
     audioFileName,
-    transcribedBy,
+    hasTranscribed,
     assemblyAiMissing,
     voiceError,
     setVoiceError,
