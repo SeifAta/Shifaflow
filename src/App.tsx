@@ -239,7 +239,7 @@ export default function App() {
         <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center space-y-3">
           <AlertTriangle className="w-8 h-8 text-rose-600 mx-auto" />
           <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Unable to Connect to ShifaFlow Server
+            Unable to Connect to Eyadty Server
           </h1>
           <p className="text-xs text-slate-500">{loadError}</p>
           <button
@@ -257,7 +257,7 @@ export default function App() {
   if (!dbState) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-sm text-slate-500">
-        Loading ShifaFlow AI clinical workspace...
+        Loading Eyadty clinical workspace...
       </div>
     );
   }
@@ -344,7 +344,7 @@ export default function App() {
               <Activity className="w-4 h-4" />
             </div>
             <span className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
-              ShifaFlow AI
+              {lang === 'ar' ? 'عيادتي' : 'Eyadty'}
             </span>
           </div>
 
@@ -531,7 +531,7 @@ export default function App() {
             <UserCheck className="w-4 h-4 text-teal-600" />
             <div className="text-xs leading-tight">
               <div className="font-semibold">
-                {lang === 'ar' ? 'د. كريم منصور' : 'Dr. Karim Mansour'}
+                {lang === 'ar' ? 'الطبيب المعالج' : 'Attending physician'}
               </div>
               <div className="text-[10px] text-slate-500">
                 {lang === 'ar' ? 'طب باطني عام' : 'Internal Medicine'}

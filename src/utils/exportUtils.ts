@@ -42,7 +42,7 @@ export function downloadDischargePdf(docData: DischargeDocument): void {
     y += 8;
   };
 
-  addLine('SHIFAFLOW CLINIC — PATIENT DISCHARGE NOTE', 15, true, 22);
+  addLine('EYADTY CLINIC — PATIENT DISCHARGE NOTE', 15, true, 22);
   y += 4;
 
   const s = docData.structuredSections;
@@ -114,7 +114,7 @@ export function downloadDischargePdf(docData: DischargeDocument): void {
     );
   }
 
-  pdf.save(`ShifaFlow_Discharge_${docData.patientName.replace(/\s+/g, '_')}.pdf`);
+  pdf.save(`Eyadty_Discharge_${docData.patientName.replace(/\s+/g, '_')}.pdf`);
 }
 
 export function downloadSoapNotePdf(params: {
@@ -144,7 +144,7 @@ export function downloadSoapNotePdf(params: {
     }
   };
 
-  addLine('SHIFAFLOW AI — FINALIZED CLINICAL SOAP RECORD', 14, true, 22);
+  addLine('EYADTY — FINALIZED CLINICAL SOAP RECORD', 14, true, 22);
   addLine(
     `Patient: ${params.patient.fullName} (${params.patient.mrn}) | Age: ${params.patient.age} | Sex: ${params.patient.sex}`,
     10,
@@ -203,7 +203,7 @@ export function downloadSoapNotePdf(params: {
     );
   }
 
-  pdf.save(`ShifaFlow_SOAP_${params.patient.mrn}.pdf`);
+  pdf.save(`Eyadty_SOAP_${params.patient.mrn}.pdf`);
 }
 
 export function downloadFollowUpIcs(docData: DischargeDocument): void {
@@ -211,15 +211,15 @@ export function downloadFollowUpIcs(docData: DischargeDocument): void {
   const icsContent = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//ShifaFlow AI//Outpatient Clinic//EN',
+    'PRODID:-//Eyadty//Outpatient Clinic//EN',
     'BEGIN:VEVENT',
-    `UID:${docData.id}@shifaflow.local`,
+    `UID:${docData.id}@eyadty.local`,
     `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`,
     `DTSTART;VALUE=DATE:${dateCompact}`,
     `DTEND;VALUE=DATE:${dateCompact}`,
-    `SUMMARY:ShifaFlow Clinic Follow-Up — ${docData.patientName}`,
+    `SUMMARY:Eyadty Clinic Follow-Up — ${docData.patientName}`,
     `DESCRIPTION:${docData.followUpInstructionsEn} | Contact: ${docData.clinicContact}`,
-    'LOCATION:ShifaFlow Internal Medicine Outpatient Clinic',
+    'LOCATION:Eyadty Internal Medicine Outpatient Clinic',
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
@@ -228,7 +228,7 @@ export function downloadFollowUpIcs(docData: DischargeDocument): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `ShifaFlow_FollowUp_${docData.followUpDate}.ics`;
+  a.download = `Eyadty_FollowUp_${docData.followUpDate}.ics`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

@@ -107,7 +107,7 @@ export async function runAmbientScribe(params: {
     throw new Error('No consultation transcript or audio was provided.');
   }
 
-  const systemInstruction = `You are a clinical documentation scribe for ShifaFlow AI (Adult General Internal Medicine outpatient clinic).
+  const systemInstruction = `You are a clinical documentation scribe for Eyadty (Adult General Internal Medicine outpatient clinic).
 Analyze the consultation transcript (which may mix Egyptian Arabic and English medical terms).
 STRICT CLINICAL SAFETY RULES:
 1. NEVER invent, guess, or fabricate missing symptoms, doses, dates, or physical exam findings.
@@ -318,7 +318,7 @@ export async function runPatientIntakeScribe(params: {
     throw new Error('No patient symptom transcript or audio was provided.');
   }
 
-  const systemInstruction = `You are a bilingual patient intake assistant for ShifaFlow AI (supporting Egyptian Arabic dialect, Modern Standard Arabic, and English).
+  const systemInstruction = `You are a bilingual patient intake assistant for Eyadty (supporting Egyptian Arabic dialect, Modern Standard Arabic, and English).
 Transform the patient's symptom narrative into structured intake fields and a clear, patient-friendly summary for both the patient and the physician.
 STRICT RULES:
 1. Only extract medications, allergies, and medical history explicitly mentioned by the patient. Never invent missing details.
@@ -599,7 +599,7 @@ export async function runClinicalCoPilot(params: {
 
   const guidelinesPayload = JSON.stringify(CURATED_GUIDELINES, null, 2);
 
-  const systemInstruction = `You are ShifaFlow Clinical Co-Pilot, a decision-support assistant for physicians in General Internal Medicine.
+  const systemInstruction = `You are Eyadty Clinical Co-Pilot, a decision-support assistant for physicians in General Internal Medicine.
 CURATED CLINICAL REFERENCE LIBRARY (ONLY use these as verified sources):
 ${guidelinesPayload}
 

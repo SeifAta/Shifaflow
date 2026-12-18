@@ -39,7 +39,7 @@ export const ANATOMY_OPTIONS: Array<{
 
 /**
  * Curated, medically reviewed static SVG schematic diagrams.
- * Per ShifaFlow safety architecture, generative AI is never used to draw anatomy.
+ * Per Eyadty safety architecture, generative AI is never used to draw anatomy.
  */
 export function AnatomyIllustrationCard({
   illustration,

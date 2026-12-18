@@ -669,8 +669,8 @@ export function PatientPortal({
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
               {lang === 'ar'
-                ? 'بوابة المريض — شفاء فلو'
-                : 'ShifaFlow Patient Portal'}
+                ? 'بوابة المريض — عيادتي'
+                : 'Eyadty Patient Portal'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {portalData
@@ -724,8 +724,8 @@ export function PatientPortal({
             <div className="max-w-xl">
               <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">
                 {lang === 'ar'
-                  ? 'أهلاً بيك في عيادة الباطنة — شفاء فلو'
-                  : 'Welcome to ShifaFlow Internal Medicine Clinic'}
+                  ? 'أهلاً بيك في عيادة الباطنة — عيادتي'
+                  : 'Welcome to Eyadty Internal Medicine Clinic'}
               </h3>
               <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
                 {lang === 'ar'

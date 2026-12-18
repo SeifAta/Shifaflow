@@ -2,8 +2,8 @@
   "users": [
     {
       "id": "usr_dr_karim",
-      "name": "Dr. Karim Mansour, MD",
-      "nameAr": "د. كريم منصور - استشاري الباطنة",
+      "name": "Attending physician",
+      "nameAr": "الطبيب المعالج - استشاري الباطنة",
       "role": "physician",
       "specialty": "General Internal Medicine",
       "specialtyAr": "الطب الباطني العام",

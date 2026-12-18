@@ -37,7 +37,7 @@ export function formatDischargeSummaryPayload(params: {
   const warningLines = doc.warningSignsEn.map((w) => `- ${w}`).join('\n');
 
   return [
-    `ShifaFlow Clinic — Approved Discharge Card`,
+    `Eyadty Clinic — Approved Discharge Card`,
     `Patient: ${doc.patientName} (${doc.patientNameAr})`,
     `Patient Email: ${patientEmail || 'Not provided'}`,
     `Visit Date: ${doc.visitDate}`,

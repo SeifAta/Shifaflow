@@ -1182,7 +1182,7 @@ app.put('/api/clinical-notes/:noteId', (req, res) => {
 
     if (approve === true) {
       note.verificationStatus = 'clinician_verified';
-      note.approvedBy = approvedBy || 'Dr. Karim Mansour, MD';
+      note.approvedBy = approvedBy || 'Attending physician';
       note.approvedAt = new Date().toISOString();
       note.uncertainFlags = note.uncertainFlags.map((f) => ({ ...f, resolved: true }));
     }
@@ -1401,7 +1401,7 @@ app.post('/api/investigations/order', (req, res) => {
     title: String(title),
     titleAr: String(titleAr || title),
     orderedOrUploaded: 'ordered',
-    labSource: 'ShifaFlow Outpatient Clinic Order',
+    labSource: 'Eyadty Outpatient Clinic Order',
     reportDate: new Date().toISOString().slice(0, 10),
     extractedValues: [],
     verificationStatus: 'clinician_verified',
@@ -1695,13 +1695,13 @@ app.post('/api/encounters/:encounterId/finalize', async (req, res) => {
   }
 
   const clinician = state.users.find((u) => u.name === physicianName) || state.users[0];
-  const approvedBy = physicianName || clinician?.name || 'Dr. Karim Mansour, MD';
+  const approvedBy = physicianName || clinician?.name || 'Attending physician';
   const nowIso = new Date().toISOString();
   const followUpDateObj = new Date(
     Date.now() + (Number(followUpDays) || 14) * 86400000
   );
   const followUpDate = followUpDateObj.toISOString().slice(0, 10);
-  const clinicContact = '+20 2 2555 0100 · ShifaFlow Internal Medicine Clinic · Cairo';
+  const clinicContact = '+20 2 2555 0100 · Eyadty Internal Medicine Clinic · Cairo';
 
   let finalSummaryEn = String(summaryEn || '').trim();
   let finalSummaryAr = String(summaryAr || '').trim();
@@ -2026,7 +2026,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`ShifaFlow AI server running on http://0.0.0.0:${PORT}`);
+    console.log(`Eyadty server running on http://0.0.0.0:${PORT}`);
   });
 }
 

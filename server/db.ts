@@ -29,8 +29,8 @@ export function createEmptyDatabase(): ClinicDatabaseState {
     users: [
       {
         id: 'usr_dr_karim',
-        name: 'Dr. Karim Mansour, MD',
-        nameAr: 'د. كريم منصور - استشاري الباطنة',
+        name: 'Attending physician',
+        nameAr: 'الطبيب المعالج - استشاري الباطنة',
         role: 'physician',
         specialty: 'General Internal Medicine',
         specialtyAr: 'الطب الباطني العام',
@@ -74,8 +74,8 @@ export function createSeedDatabase(): ClinicDatabaseState {
     users: [
       {
         id: 'usr_dr_karim',
-        name: 'Dr. Karim Mansour, MD',
-        nameAr: 'د. كريم منصور - استشاري الباطنة',
+        name: 'Attending physician',
+        nameAr: 'الطبيب المعالج - استشاري الباطنة',
         role: 'physician',
         specialty: 'General Internal Medicine',
         specialtyAr: 'الطب الباطني العام',
@@ -100,7 +100,7 @@ export function createSeedDatabase(): ClinicDatabaseState {
         age: 52,
         sex: 'male',
         phone: '+20 100 555 0194',
-        email: 'khaled.khamis.demo@shifaflow.example',
+        email: 'khaled.khamis.demo@eyadty.example',
         preferredLanguage: 'ar',
         contactPreference: 'whatsapp',
         pastMedicalHistory: [
@@ -123,7 +123,7 @@ export function createSeedDatabase(): ClinicDatabaseState {
         age: 44,
         sex: 'female',
         phone: '+20 101 555 0241',
-        email: 'nadia.mansour.demo@shifaflow.example',
+        email: 'nadia.mansour.demo@eyadty.example',
         preferredLanguage: 'ar',
         contactPreference: 'whatsapp',
         pastMedicalHistory: [
@@ -144,7 +144,7 @@ export function createSeedDatabase(): ClinicDatabaseState {
         age: 61,
         sex: 'male',
         phone: '+20 122 555 0872',
-        email: 'tarek.elsayed.demo@shifaflow.example',
+        email: 'tarek.elsayed.demo@eyadty.example',
         preferredLanguage: 'en',
         contactPreference: 'email',
         pastMedicalHistory: [
@@ -165,7 +165,7 @@ export function createSeedDatabase(): ClinicDatabaseState {
         age: 36,
         sex: 'female',
         phone: '+20 111 555 0365',
-        email: 'salma.ibrahim.demo@shifaflow.example',
+        email: 'salma.ibrahim.demo@eyadty.example',
         preferredLanguage: 'ar',
         contactPreference: 'sms',
         pastMedicalHistory: [
@@ -188,7 +188,7 @@ export function createSeedDatabase(): ClinicDatabaseState {
         reaction: 'Generalized urticaria and facial swelling (2021)',
         reactionAr: 'طفح جلدي معمم وتورم بالوجه (٢٠٢١)',
         severity: 'severe',
-        source: 'Previous Outpatient Record · Dr. Karim Mansour',
+        source: 'Previous Outpatient Record · Attending physician',
         verificationStatus: 'clinician_verified',
         recordedAt: daysAgo(190),
       },
@@ -332,7 +332,7 @@ export function createSeedDatabase(): ClinicDatabaseState {
           evaluatedAt: daysAgo(98),
         },
         finalizedAt: daysAgo(98),
-        finalizedBy: 'Dr. Karim Mansour, MD',
+        finalizedBy: 'Attending physician',
       },
       {
         id: 'enc_khaled_current',
@@ -438,7 +438,7 @@ export function createSeedDatabase(): ClinicDatabaseState {
           evaluatedAt: daysAgo(4),
         },
         finalizedAt: daysAgo(4),
-        finalizedBy: 'Dr. Karim Mansour, MD',
+        finalizedBy: 'Attending physician',
       },
       {
         id: 'enc_salma_current',
@@ -472,7 +472,7 @@ export function createSeedDatabase(): ClinicDatabaseState {
           evaluatedAt: daysAgo(2),
         },
         finalizedAt: daysAgo(2),
-        finalizedBy: 'Dr. Karim Mansour, MD',
+        finalizedBy: 'Attending physician',
       },
     ],
     clinicalNotes: [
@@ -493,7 +493,7 @@ export function createSeedDatabase(): ClinicDatabaseState {
         verificationStatus: 'clinician_verified',
         source: 'physician_entry',
         updatedAt: daysAgo(98),
-        approvedBy: 'Dr. Karim Mansour, MD',
+        approvedBy: 'Attending physician',
         approvedAt: daysAgo(98),
       },
     ],
@@ -652,9 +652,9 @@ export function createSeedDatabase(): ClinicDatabaseState {
         followUpDate: new Date(now.getTime() + 24 * 86400000).toISOString().slice(0, 10),
         followUpInstructionsEn: 'Return in 4 weeks if heartburn persists.',
         followUpInstructionsAr: 'المتابعة بعد ٤ أسابيع إذا استمرت الأعراض.',
-        clinicContact: '+20 2 2555 0100 · ShifaFlow Internal Medicine Clinic',
+        clinicContact: '+20 2 2555 0100 · Eyadty Internal Medicine Clinic',
         anatomyIllustration: 'gastrointestinal',
-        approvedByPhysician: 'Dr. Karim Mansour, MD',
+        approvedByPhysician: 'Attending physician',
         approvedAt: daysAgo(4),
         dispatchedChannels: ['portal', 'email'],
       },

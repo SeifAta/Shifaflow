@@ -93,7 +93,7 @@ export const EXAM_SYSTEM_LABELS: Record<
 };
 
 export const UI_TEXT = {
-  appName: 'ShifaFlow AI',
+  appName: 'Eyadty',
   prototypeBanner: {
     en: 'Clinical decision support platform · AI assists clinicians and never replaces medical judgment · Protected under Egypt PDPL Law No. 151/2020',
     ar: 'منصة مساعدة طبية ذكية · الذكاء الاصطناعي بيساعد الدكتور ومش بديل عن الكشف الطبي · خصوصية بياناتك محمية حسب القانون المصري ١٥١ لسنة ٢٠٢٠',

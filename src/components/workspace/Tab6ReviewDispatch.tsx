@@ -93,7 +93,7 @@ export function Tab6ReviewDispatch({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          physicianName: 'Dr. Karim Mansour, MD',
+          physicianName: 'Attending physician',
           summaryEn,
           summaryAr,
           followUpDays,
@@ -461,7 +461,7 @@ export function Tab6ReviewDispatch({
             <div className="mx-auto max-w-[340px] rounded-[28px] border-4 border-slate-800 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 overflow-hidden shadow-md">
               <div className="bg-teal-700 text-white px-4 py-3 flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-bold">ShifaFlow Clinic</div>
+                  <div className="text-xs font-bold">Eyadty Clinic</div>
                   <div className="text-[10px] text-teal-100">
                     Simulated WhatsApp Delivery · {patient.phone}
                   </div>
@@ -514,7 +514,7 @@ export function Tab6ReviewDispatch({
                 <div>
                   <span className="text-slate-500">Subject:</span>{' '}
                   <span className="font-semibold">
-                    ShifaFlow Clinic Visit Summary & Discharge Note ({dischargeDoc.visitDate})
+                    Eyadty Clinic Visit Summary & Discharge Note ({dischargeDoc.visitDate})
                   </span>
                 </div>
               </div>
